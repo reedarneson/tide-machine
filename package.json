@@ -1,0 +1,7 @@
+{
+  "name": "tide-machine",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A brass machine that predicts the tide, one wheel for each pull of the Moon and Sun.",
+  "scripts": { "test": "node --test test/*.test.js" }
+}

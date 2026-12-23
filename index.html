@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tide Machine</title>
+<meta name="description" content="A brass machine that predicts the tide, one wheel for each pull of the Moon and Sun.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23c79a3e'/><circle cx='16' cy='16' r='9' fill='%2312302f'/><path d='M7 18c3-5 6-5 9 0s6 5 9 0' stroke='%23fff' stroke-width='3' fill='none'/></svg>">
+<style>
+  :root { --sea: #abccc5; --ink: #12302f; --quiet: #36575a; --rule: #7fa9a1; --brass: #c79a3e; --cord: #8c2320; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--sea); color: var(--ink); font: 1.0625rem/1.5 Baskerville, "Libre Baskerville", "Palatino Linotype", Palatino, serif; }
+  h1, h2, p { margin: 0; }
+  .page { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 0 2rem; padding: 1.6rem 0 0 clamp(1rem, 2.5vw, 2.2rem); }
+  h1 { font-size: 2.1rem; line-height: 1.1; font-weight: 600; }
+  .intro p { margin-top: .5rem; color: var(--quiet); }
+  .side { grid-column: 1; } .intro { grid-column: 1; }
+  #bench { grid-column: 2; grid-row: 1 / span 3; position: relative; min-width: 0; }
+  canvas { display: block; width: 100%; }
+  .peg { position: absolute; border: 0; background: none; border-radius: 50%; padding: 0; cursor: pointer; }
+  select, button { font: inherit; color: inherit; }
+  select { width: 100%; padding: .45rem .5rem; margin-top: 1.1rem; background: #fbfcfa; border: 1px solid var(--rule); border-radius: 3px; }
+  #place { color: var(--quiet); margin-top: .3rem; min-height: 3em; line-height: 1.4; }
+  #when { font-size: 1.35rem; font-weight: 600; line-height: 1.25; margin-top: .8rem; font-variant-numeric: lining-nums tabular-nums; }
+  #sea { min-height: 4.5em; font-variant-numeric: lining-nums; }
+  .drive { display: grid; grid-template-columns: 128px 1fr; gap: 1rem; align-items: center; margin-top: .6rem; }
+  #crank { width: 128px; height: 128px; touch-action: none; cursor: grab; border-radius: 50%; }
+  #crank:active { cursor: grabbing; }
+  .drive button, .bodies button { background: #fbfcfa; border: 1px solid var(--rule); border-radius: 3px; padding: .4rem .8rem; cursor: pointer; }
+  .drive button { display: block; width: 100%; margin-bottom: .5rem; }
+  .drive #run { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .drive label { display: block; font-size: .95rem; color: var(--quiet); } .drive input { display: block; width: 100%; accent-color: var(--ink); }
+  .bodies { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: 1rem; }
+  .bodies [aria-pressed=false] { background: transparent; text-decoration: line-through; color: var(--quiet); }
+  :is(button, select, input, #crank):focus-visible { outline: 3px solid var(--cord); outline-offset: 2px; }
+  #tell { margin: .5rem 1.2rem 0 0; min-height: 3em; color: var(--quiet); }
+  #tell b { color: var(--ink); }
+  .notes { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.4rem 2.8rem; margin: 1.6rem clamp(1rem, 2.5vw, 2.2rem) 0 0; padding: 1.8rem 0 3rem; border-top: 1px solid var(--rule); }
+  .notes h2 { font-size: 1.25rem; font-weight: 600; margin-bottom: .3rem; }
+  .notes p { max-width: 36rem; } .notes p + p { margin-top: .6rem; }
+  @media (max-width: 860px) {
+    .page { display: block; padding: 1.1rem 0 0; }
+    .intro, .side { padding-inline: 1rem; } .notes { margin: 1.4rem 1rem 0; }
+    #bench { margin-top: .9rem; } #tell { margin-inline: 1rem; }
+    #place, #sea { min-height: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="intro">
+    <h1>Tide Machine</h1>
+    <p>Twelve wheels, one cord, one pen. Each wheel is one rhythm of the Moon or Sun. The cord adds them up, and the pen draws the tide.</p>
+  </header>
+  <div id="bench">
+    <canvas id="works" role="img" aria-label="Twelve brass wheels raise and lower pulleys along a single cord, which moves a pen on a roll of paper"></canvas>
+    <p id="tell"></p>
+  </div>
+  <div class="side">
+    <select id="harbour" aria-label="Harbour"></select>
+    <p id="place"></p>
+    <p id="when"></p>
+    <p id="sea"></p>
+    <div class="drive">
+      <svg id="crank" viewBox="-64 -64 128 128" role="slider" tabindex="0" aria-label="Crank. One turn is twelve hours." aria-valuemin="0" aria-valuemax="24" aria-valuenow="0">
+        <circle r="60" fill="#8f6a26"/><circle r="54" fill="#abccc5"/><g id="arm"><path d="M0 -56V56M-48.500 -28L48.500 28M-48.500 28L48.500 -28" stroke="#c79a3e" stroke-width="7"/><circle r="57" fill="none" stroke="#c79a3e" stroke-width="7"/><circle r="12" fill="#8f6a26"/><circle cy="-44" r="13" fill="#12302f"/><circle cx="-3" cy="-48" r="4" fill="#48706d"/></g></svg>
+      <div>
+        <button id="run">Let it run</button>
+        <button id="now">Back to now</button>
+        <label>Speed<input type="range" id="speed" min="0" max="100" value="45"></label>
+      </div>
+    </div>
+    <div class="bodies">
+      <button id="moon" aria-pressed="true">Moon</button>
+      <button id="sun" aria-pressed="true">Sun</button>
+    </div>
+  </div>
+  <section class="notes">
+    <div><h2>Adding with string</h2><p>A pulley pushed up an inch takes up two inches of cord. The cord runs over and under every pulley in turn, so whatever they all do, the pen feels the total. Lord Kelvin had the first of these built in the 1870s. The United States ran its tide tables off one with 37 wheels, nicknamed Old Brass Brains, until the 1960s.</p></div>
+    <div><h2>Try this</h2><p>Press the Moon button to take the Moon away. What’s left is small, and high water comes at nearly the same time every day. Then bring back the Moon and remove the Sun.</p><p>Compare Boston with Pensacola: same sky, very different sea. You can click any wheel to unhook it.</p></div>
+    <div><h2>Is it right?</h2><p>The wheel settings are the ones NOAA publishes for each harbour. In Boston, this machine typically lands within two or three inches of NOAA’s official predictions. Neither knows about today’s weather, and storms can move the sea by feet.</p><p>Please don’t steer a boat by it. Use <a href="https://tidesandcurrents.noaa.gov/tide_predictions.html" style="color:inherit">NOAA’s own tables</a>.</p></div>
+  </section>
+</div>
+<script src="tides.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const { WHEELS, HARBOURS } = Tides, n = WHEELS.length, HOUR = 36e5, BIN = 6e5, FT = 3.28084, TAU = 2 * Math.PI;
+const LABEL = { M2: 'M₂', S2: 'S₂', N2: 'N₂', NU2: 'ν₂', L2: 'L₂', K2: 'K₂', K1: 'K₁', O1: 'O₁', P1: 'P₁', Q1: 'Q₁', M4: 'M₄', SA: 'Sa' };
+const canvas = $('works'), g = canvas.getContext('2d');
+let harbour = HARBOURS[0], time = Date.now(), live = true, running = false, moon = true, sun = true;
+let hooked = WHEELS.map(() => true), gain = WHEELS.map(() => 1), paper = new Map(), G = null, turned = 0, looking = -1;
+
+const goal = () => WHEELS.map((w, i) => (hooked[i] ? Tides.share(w, moon, sun) : 0));
+const whole = () => goal().every((v) => v === 1);
+
+// ---- Layout: everything is measured in D, the width of a pulley -------------
+function measure() {
+  const W = canvas.clientWidth, dpr = Math.min(devicePixelRatio || 1, 3), small = W < 600;
+  const D = Math.min(74, (W * (small ? .92 : .87) - 6) / (n + 1.36)), R = D * .84, r = D / 2 - 1;
+  const settings = harbour.waves.map((w) => w[0]), sum = settings.reduce((a, b) => a + b), max = Math.max(...settings);
+  const roll = small ? 210 : 236, half = roll / 2 - 30;
+  const k = Math.min(half / (2 * sum * 1.03), .78 * R / max); // pixels per metre at a wheel; the pen moves twice that
+  const throwMax = .82 * R;
+  const top = R + 10, rod = R + r * .8, yU = top + rod, yL = yU + 2 * Math.min(throwMax, k * max) + D * .45, low = yL + rod;
+  const paperTop = low + R + 20, H = paperTop + roll;
+  const x0 = 4 + R;
+  G = { W, H, D, R, r, k, top, rod, yU, yL, low, paperTop, roll, mid: paperTop + roll / 2 + 8, x0, penX: x0 + (n + .5) * D, perHour: small ? 2 : 4, small, dpr };
+  canvas.style.height = H + 'px'; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  pegs.forEach((p, i) => { const y = i % 2 ? low : top; Object.assign(p.style, { left: x0 + i * D - R + 'px', top: y - R + 'px', width: 2 * R + 'px', height: 2 * R + 'px' }); });
+  gear = new Path2D(); const teeth = 40;
+  for (let t = 0; t < teeth; t++) for (const [f, q] of [[0, .94], [.25, 1], [.55, 1], [.8, .94]]) { const a = (t + f) / teeth * TAU; gear.lineTo(Math.cos(a) * R * q, Math.sin(a) * R * q); }
+  gear.closePath();
+  for (let s = 0; s < 5; s++) { // windows between the spokes
+    const a = s / 5 * TAU + .16, b = (s + 1) / 5 * TAU - .16;
+    gear.moveTo(Math.cos(a) * R * .8, Math.sin(a) * R * .8); gear.arc(0, 0, R * .8, a, b);
+    gear.arc(0, 0, R * .3, b - .28, a + .28, true); gear.closePath();
+  }
+}
+let gear;
+
+// ---- Time ---------------------------------------------------------------------
+const reach = () => (G.penX / G.perHour + 6) * HOUR;
+/** Ink the paper between two moments with the wheels as they are now. */
+function ink(from, to, gains) {
+  const a = Math.ceil(Math.min(from, to) / BIN), b = Math.floor(Math.max(from, to) / BIN);
+  for (let i = a; i <= b; i++) paper.set(i, Tides.height(harbour, i * BIN, gains));
+}
+function fresh() { paper.clear(); ink(time - reach(), time, goal()); }
+function go(to) {
+  if (Math.abs(to - time) > reach()) { time = to; fresh(); return; }
+  ink(time, to, gain); time = to;
+  if (paper.size > 4e4) for (const i of paper.keys()) if (Math.abs(i * BIN - time) > 2 * reach()) paper.delete(i);
+}
+
+// ---- Words ----------------------------------------------------------------------
+let fmt = {};
+function zone() {
+  const o = { timeZone: harbour.zone };
+  fmt = { when: new Intl.DateTimeFormat('en-US', { ...o, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }), clock: new Intl.DateTimeFormat('en-US', { ...o, hour: 'numeric', minute: '2-digit' }),
+    day: new Intl.DateTimeFormat('en-US', { ...o, weekday: 'short', day: 'numeric' }), hour: new Intl.DateTimeFormat('en-US', { ...o, hour: 'numeric', hourCycle: 'h23' }) };
+}
+const feet = (m) => `${Math.abs(m * FT).toFixed(1)} ft (${Math.abs(m).toFixed(m > 9.95 ? 0 : 1)} m)`;
+function words() {
+  const gains = goal(), h = Tides.height(harbour, time, gains), up = Tides.height(harbour, time + 6e4, gains) > h;
+  $('when').textContent = `${fmt.when.format(time)}, ${fmt.clock.format(time)}`;
+  let s;
+  if (gains.every((v) => v === 0)) s = 'Nothing is pulling. The sea is flat.';
+  else {
+    const next = Tides.turns(harbour, time, time + 30 * HOUR, gains)[0];
+    s = `${Math.abs(h) < .015 ? 'The sea is at its average level' : `The sea is ${feet(h)} ${h > 0 ? 'above' : 'below'} average`} and ${up ? 'rising' : 'falling'}.`;
+    if (next) s += ` ${next.high ? 'High' : 'Low'} water at ${fmt.clock.format(next.t)}.`;
+    if (!moon) s = 'No Moon. ' + s; else if (!sun) s = 'No Sun. ' + s;
+  }
+  $('sea').textContent = s;
+  $('crank').setAttribute('aria-valuetext', $('when').textContent);
+  $('crank').setAttribute('aria-valuenow', +fmt.hour.format(time));
+}
+function tell() {
+  const i = looking, box = $('tell');
+  if (i < 0) { box.textContent = whole() ? 'Point at a wheel to see what it does. Click to unhook it.' : 'The dashed line is the real tide, with every wheel hooked up.'; return; }
+  const w = WHEELS[i], b = document.createElement('b'), a = Tides.sky(0), c = Tides.sky(HOUR), hours = 360 / (w.turn(c) - w.turn(a));
+  b.textContent = `${LABEL[w.id]}: ${w.about}.`;
+  box.replaceChildren(b, ` One turn takes ${hours > 1000 ? 'a year' : hours.toFixed(2) + ' hours'}. Here it moves the sea ${(harbour.waves[i][0] * FT * 12).toFixed(harbour.waves[i][0] < .3 ? 1 : 0)} inches up and down from the middle.${hooked[i] ? '' : ' It is unhooked.'}`);
+}
+
+// ---- Drawing -----------------------------------------------------------------------
+function draw() {
+  const { W, H, D, R, r, k, x0, penX, mid, perHour, dpr, small } = G;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const ws = Tides.wheels(harbour, time), pulley = [];
+  let total = 0;
+  ws.forEach((w, i) => { const lift = gain[i] * w.size * Math.cos(w.angle); total += lift; pulley.push(i % 2 ? G.yL + k * lift : G.yU - k * lift); });
+  const penY = mid - 2 * k * total;
+
+  drawPaper(penY);
+  // frame rails
+  g.strokeStyle = '#5b8781'; g.lineWidth = Math.max(3, D * .09);
+  for (const y of [G.top, G.low]) { g.beginPath(); g.moveTo(x0 - D * .5, y); g.lineTo(x0 + (n - .5) * D, y); g.stroke(); }
+
+  ws.forEach((w, i) => {
+    const x = x0 + i * D, y = i % 2 ? G.low : G.top, dir = i % 2 ? 1 : -1, on = gain[i] > .01, size = k * w.size * (on ? gain[i] : 1);
+    const px = x + dir * -Math.sin(w.angle) * size, py = y + dir * Math.cos(w.angle) * size;
+    g.save(); g.translate(x, y); g.rotate(i % 2 ? w.angle + Math.PI : w.angle);
+    g.globalAlpha = on ? 1 : .35;
+    g.fillStyle = w0(i) ? '#dcb45c' : '#c79a3e'; g.fill(gear, 'evenodd'); g.strokeStyle = '#8f6a26'; g.lineWidth = 1; g.stroke(gear);
+    g.restore();
+    // yoke, rod, pin
+    const ph = pulley[i], bar = on ? py : y;
+    g.strokeStyle = '#2d5250'; g.lineWidth = Math.max(2, D * .06); g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x, bar); g.lineTo(x, ph); g.stroke();
+    g.lineWidth = Math.max(4, D * .13); g.beginPath(); g.moveTo(x - size - 3, bar); g.lineTo(x + size + 3, bar); g.stroke();
+    if (on) { g.fillStyle = '#fbfcfa'; g.beginPath(); g.arc(px, py, Math.max(2, D * .055), 0, TAU); g.fill(); }
+  });
+
+  // the cord
+  g.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--cord'); g.lineWidth = small ? 1.5 : 2.5; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(x0 - D / 2, G.low); g.lineTo(x0 - D / 2, pulley[0]);
+  for (let i = 0; i < n; i++) g.arc(x0 + i * D, pulley[i], D / 2, Math.PI, 0, i % 2 === 1);
+  const fy = G.top + D * .3; g.lineTo(x0 + (n - .5) * D, fy); g.arc(x0 + n * D, fy, D / 2, Math.PI, 0); g.lineTo(penX, penY - 12); g.stroke();
+  const wheel = (x, y) => {
+    g.fillStyle = '#e9d6a4'; g.strokeStyle = '#8f6a26'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.stroke();
+    g.beginPath(); g.arc(x, y, r * .18, 0, TAU); g.fillStyle = '#8f6a26'; g.fill();
+  };
+  pulley.forEach((y, i) => wheel(x0 + i * D, y)); wheel(x0 + n * D, fy);
+  // names, on the pulleys so they never spin
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `600 ${Math.max(11, D * .3)}px Baskerville, "Palatino Linotype", Palatino, serif`;
+  pulley.forEach((y, i) => {
+    g.fillStyle = '#e9d6a4'; g.beginPath(); g.arc(x0 + i * D, y, r * .72, 0, TAU); g.fill();
+    g.fillStyle = gain[i] > .01 ? '#12302f' : '#9b875a'; g.fillText(LABEL[WHEELS[i].id], x0 + i * D, y + 1);
+  });
+  // the pen
+  g.fillStyle = '#12302f'; g.beginPath(); g.moveTo(penX, penY); g.lineTo(penX - 5, penY - 13); g.lineTo(penX + 5, penY - 13); g.closePath(); g.fill();
+  g.fillStyle = '#c79a3e'; g.fillRect(penX - 6, penY - 24, 12, 12);
+}
+const w0 = (i) => i === looking;
+
+function drawPaper() {
+  const { W, penX, paperTop, roll, mid, k, perHour, small } = G, y0 = paperTop, X = (t) => penX + (t - time) / HOUR * perHour;
+  g.save(); g.beginPath(); g.rect(0, y0, W, roll); g.clip();
+  g.fillStyle = '#fbfcfa'; g.fillRect(0, y0, W, roll);
+  // feet
+  const span = (roll / 2 - 26) / (2 * k) * FT, stepFt = [.25, .5, 1, 2, 5, 10].find((s) => span / s <= 3.2) || 20;
+  g.font = '12px Baskerville, "Palatino Linotype", Palatino, serif'; g.textBaseline = 'middle';
+  for (let f = -Math.floor(span / stepFt) * stepFt; f <= span; f += stepFt) {
+    const y = mid - 2 * k * f / FT; g.strokeStyle = Math.abs(f) < 1e-6 ? '#7d9c98' : '#dbe6e2'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+    g.fillStyle = '#5a7673'; g.textAlign = 'right'; g.fillText(Math.abs(f) < 1e-6 ? (small ? '0' : 'average') : `${f > 0 ? '+' : '−'}${Math.abs(f)}${small ? '' : ' ft'}`, W - 5, y - 7);
+  }
+  // days, and the Moon each evening
+  const t0 = Math.floor((time - penX / perHour * HOUR) / HOUR - 26) * HOUR, t1 = time + (W - penX) / perHour * HOUR + 24 * HOUR;
+  g.textAlign = 'center';
+  for (let t = t0; t < t1; t += HOUR) {
+    const hr = +fmt.hour.format(t); // whole hours are whole in all these zones
+    if (hr === 0) { g.strokeStyle = '#c4d5d0'; g.beginPath(); g.moveTo(X(t), y0); g.lineTo(X(t), y0 + roll); g.stroke(); }
+    if (hr === 12) {
+      const words = fmt.day.format(t).split(' ').sort((a, b) => /\d/.test(a) - /\d/.test(b)), label = small ? words[1] : words.join(' ');
+      const wide = g.measureText(label).width, x = X(t) - (wide + 18) / 2;
+      g.fillStyle = '#12302f'; g.textAlign = 'left'; g.fillText(label, x, y0 + 14);
+      moonAt(x + wide + 12, y0 + 13, 6, Tides.phase(t));
+    }
+  }
+  if (!whole()) line((i) => Tides.height(harbour, i * BIN), '#8fa9a5', 1.2, [4, 4], 3);
+  line((i) => paper.get(i), '#1a4278', 2.2, [], 1);
+  g.restore();
+  function line(f, color, width, dash, skip) {
+    const a = Math.floor((time - penX / perHour * HOUR) / BIN) - 1, b = Math.ceil((time + (W - penX) / perHour * HOUR) / BIN) + 1;
+    g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash); g.lineJoin = 'round'; g.beginPath();
+    let down = false;
+    for (let i = a - (a % skip); i <= b; i += skip) {
+      const v = f(i);
+      if (v === undefined) { down = false; continue; }
+      down ? g.lineTo(X(i * BIN), mid - 2 * k * v) : g.moveTo(X(i * BIN), mid - 2 * k * v); down = true;
+    }
+    g.stroke(); g.setLineDash([]);
+  }
+}
+/** As seen from the northern hemisphere: grows from the right. */
+function moonAt(x, y, q, p) {
+  g.fillStyle = '#33504f'; g.beginPath(); g.arc(x, y, q, 0, TAU); g.fill();
+  const c = Math.cos(p * TAU); g.fillStyle = '#f4d98c'; g.beginPath();
+  if (p < .5) { g.arc(x, y, q, -Math.PI / 2, Math.PI / 2); g.ellipse(x, y, q * Math.abs(c), q, 0, Math.PI / 2, -Math.PI / 2, c > 0); }
+  else { g.arc(x, y, q, Math.PI / 2, -Math.PI / 2); g.ellipse(x, y, q * Math.abs(c), q, 0, -Math.PI / 2, Math.PI / 2, c > 0); }
+  g.fill();
+}
+
+// ---- Keeping it moving ----------------------------------------------------------------
+let dirty = true, last = 0, spoke = 0;
+const rate = () => 1 * 90 ** ($('speed').value / 100); // hours a second
+function tick(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  const want = goal();
+  gain.forEach((v, i) => { if (v !== want[i]) { const d = want[i] - v; gain[i] = Math.abs(d) < .004 ? want[i] : v + d * Math.min(1, dt * 9); dirty = true; } });
+  if (running) { go(time + rate() * dt * HOUR); turned += rate() * dt / 12 * 360; dirty = true; }
+  else if (live && Date.now() - time > 1000) { go(Date.now()); dirty = true; }
+  if (dirty) {
+    draw(); $('arm').setAttribute('transform', `rotate(${turned % 360})`); dirty = false;
+    if (now - spoke > 120) { words(); spoke = now; } else if (!running) { dirty = true; }
+  }
+  requestAnimationFrame(tick);
+}
+
+// ---- Controls ----------------------------------------------------------------------------
+const pegs = WHEELS.map((w, i) => {
+  const b = document.createElement('button'); b.className = 'peg'; b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-label', `Wheel ${w.id}: ${w.about}`);
+  b.onclick = () => { hooked[i] = !hooked[i]; b.setAttribute('aria-pressed', hooked[i]); dirty = true; tell(); };
+  b.onpointerenter = b.onfocus = () => { looking = i; dirty = true; tell(); };
+  b.onpointerleave = b.onblur = () => { looking = -1; dirty = true; tell(); };
+  $('bench').append(b); return b;
+});
+HARBOURS.forEach((h, i) => $('harbour').add(new Option(h.name, i)));
+function dock() { $('place').textContent = harbour.about; zone(); measure(); fresh(); tell(); words(); dirty = true; }
+$('harbour').onchange = (e) => { harbour = HARBOURS[e.target.value]; dock(); };
+function run(on) { running = on; if (on) live = false; $('run').textContent = on ? 'Stop' : 'Let it run'; }
+$('run').onclick = () => run(!running);
+$('now').onclick = () => { run(false); live = true; time = Date.now(); fresh(); dirty = true; };
+for (const id of ['moon', 'sun']) $(id).onclick = () => {
+  if (id === 'moon') moon = !moon; else sun = !sun;
+  $(id).setAttribute('aria-pressed', id === 'moon' ? moon : sun); tell(); dirty = true;
+};
+const crank = $('crank');
+let grip = null;
+const angle = (e) => { const b = crank.getBoundingClientRect(); return Math.atan2(e.clientY - b.top - b.height / 2, e.clientX - b.left - b.width / 2); };
+function wind(deg) { live = false; turned += deg; go(time + deg / 360 * 12 * HOUR); dirty = true; }
+crank.onpointerdown = (e) => { run(false); try { crank.setPointerCapture(e.pointerId); } catch {} grip = angle(e); };
+crank.onpointermove = (e) => { if (grip === null) return; const a = angle(e); let d = a - grip; d -= TAU * Math.round(d / TAU); grip = a; wind(d * 180 / Math.PI); };
+crank.onpointerup = crank.onpointercancel = () => { grip = null; };
+crank.onkeydown = (e) => {
+  const d = { ArrowRight: 30, ArrowUp: 30, ArrowLeft: -30, ArrowDown: -30, PageUp: 720, PageDown: -720 }[e.key];
+  if (d) { e.preventDefault(); run(false); wind(d); }
+};
+addEventListener('resize', () => { if (canvas.clientWidth !== G.W) { measure(); ink(time - reach(), time, goal()); dirty = true; } });
+dock();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
